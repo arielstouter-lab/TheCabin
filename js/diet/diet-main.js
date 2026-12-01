@@ -592,7 +592,7 @@ bindEvents(document, {
             const row = {
                 id,
                 eaten_at: new Date(+btn.dataset.skipMeal).toISOString(),
-                label: btn.dataset.slot,
+                label: btn.dataset.slotName,
                 skipped: true,
                 created_at: nowStamp()
             };
@@ -612,7 +612,7 @@ bindEvents(document, {
     'click #attentionList [data-log-meal]': (e, btn) => {
         resetMealForm();
         $('mealWhen').value = toLocalInput(+btn.dataset.logMeal);
-        $('mealLabel').value = btn.dataset.slot || '';
+        $('mealLabel').value = btn.dataset.slotName || '';
         renderAll();
         location.hash = 'meals';
     },
