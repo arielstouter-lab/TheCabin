@@ -338,7 +338,7 @@ function startEditSym(id) {
 }
 
 const mealTags = m => {
-    const ids = m.diet_meal_ingredients.map(x => x.ingredient_id);
+    const ids = (m.diet_meal_ingredients || []).map(x => x.ingredient_id);
     const ings = ids.map(id => state.ingredients.find(i => i.id === id)).filter(Boolean);
     return { ings, tags: [...new Set(ings.flatMap(i => i.tags))] };
 };
@@ -596,15 +596,10 @@ bindEvents(document, {
                 skipped: true,
                 created_at: nowStamp()
             };
-            state.meals.unshift(row);
-            renderAll();
+            writeOrQueue(sb, { table: TABLES.DIET_MEALS, type: 'insert', id, payload: row });
+            state.meals.unshift({ ...row, diet_meal_ingredients: [] });
             saveToLocalCache();
-            writeOrQueue(sb, {
-                table: TABLES.DIET_MEALS,
-                type: 'insert',
-                id,
-                payload: row
-            });
+            renderAll();
         } catch (err) {
             console.error('Failed to mark meal not eaten:', err);
         }
