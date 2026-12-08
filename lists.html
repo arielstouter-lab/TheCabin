@@ -140,9 +140,28 @@
                         <input type="checkbox" data-ref="checkbox" />
                         <span class="lst-item-text" data-ref="text"></span>
                     </label>
+                    <button type="button" class="icon-delete" title="Edit" data-ref="edit">✎</button>
                     <button type="button" class="icon-delete" title="Remove" data-ref="del">✕</button>
                 </div>
                 <div class="lst-item-meta" data-ref="meta"></div>
+            </div>
+        </template>
+
+        <!-- Edit a list item -->
+        <template id="tpl-list-item-edit">
+            <div class="lst-item lst-item-editing">
+                <input type="text" class="text-input" data-ref="text" />
+                <div class="lst-add-row2">
+                    <select data-ref="person">
+                        <option value="">Unassigned</option>
+                    </select>
+                    <input type="date" data-ref="due" />
+                    <label class="lst-priority-toggle">
+                        <input type="checkbox" data-ref="priority" /> High priority
+                    </label>
+                    <button type="button" class="button-inline" data-ref="save">Save</button>
+                    <button type="button" class="button-inline" data-ref="cancel">Cancel</button>
+                </div>
             </div>
         </template>
 

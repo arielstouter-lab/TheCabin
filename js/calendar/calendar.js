@@ -138,6 +138,7 @@ function addListItems(rows){
     const push = item => {
         (eventsByDate[item.due_date] ||= []).push({
             id: item.id, title: item.text, event_date: item.due_date,
+            section_id: item.section_id,
             layer: 'list', source: 'list', sort_order: 0,
             priority: !!item.priority
         });
@@ -176,7 +177,7 @@ async function loadMonth(){
                 .lte('event_date', last)
                 .order('sort_order', { ascending: true }),
             sb.from(TABLES.LIST_ITEMS)
-                .select('id, text, due_date, checked, priority')
+                .select('id, text, due_date, checked, priority, section_id')
                 .gte('due_date', first)
                 .lte('due_date', last)
         ]);
@@ -329,6 +330,10 @@ function buildEventRow(ev, index){
     r.text.textContent = ev.title;
 
     if(ev.source === 'list'){
+        if(ev.section_id){
+            r.text.dataset.openItem = ev.id;
+            r.text.dataset.sectionId = ev.section_id;
+        }
         r.check.hidden = false;
         r.check.dataset.checkItem = ev.id;
         if(ev.priority){
@@ -548,7 +553,7 @@ async function addListItem(title, sectionId){
     pendingListInserts[id] = item;
 
     (eventsByDate[selectedDate] ||= []).push({
-        id, title, event_date: selectedDate, layer: 'list',
+        id, title, event_date: selectedDate, layer: 'list', section_id: sectionId,
         source: 'list', sort_order: 0, priority: false
     });
 
@@ -654,6 +659,9 @@ bindEvents(document, {
         } catch (err) {
             console.error('Failed to update check item:', err);
         }
+    },
+    'click [data-open-item]': (e, el) => {
+        location.href = `lists.html#${encodeURIComponent(el.dataset.sectionId)}/${encodeURIComponent(el.dataset.openItem)}`;
     }
 });
 

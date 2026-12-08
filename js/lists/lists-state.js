@@ -97,7 +97,9 @@ export function sectionSlug(sec){
 }
 
 export function findSectionBySlug(slug){
-    return state.sections.find(s => sectionSlug(s) === slug) || null;
+    return state.sections.find(s => sectionSlug(s) === slug)
+        || state.sections.find(s => s.id === slug)
+        || null;
 }
 
 // Groceries + Pantry + Recipes always come first, in that order; user tabs follow.

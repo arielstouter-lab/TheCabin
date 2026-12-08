@@ -9,7 +9,8 @@ import {
     sortItems, sortGroceryItems, aisleIdForItemText,
     createListItem, updateListItem, deleteListItem, deleteListItems,
     deleteSection, updateSectionTagsEnabled,
-    personName, dueClass, saveToLocalCache, requestRender
+    personName, dueClass, saveToLocalCache, requestRender,
+    findItemById
 } from './lists-state.js';
 import { cloneFragment, cloneEl, refs, emptyState } from '../shared/dom.js';
 import { makeChip, manageHref, fillPersonOptions, setStatus } from './lists-ui.js';
@@ -39,9 +40,98 @@ async function handleDeleteSection(sec){
     }
 }
 
+// ---- Editing -------------------------------------------------------------
+// The draft lives at module level so a realtime re-render (which rebuilds the
+// whole panel) doesn't lose what's been typed or where the cursor was.
+
+let editing = null; // { id, draft, focus }
+
+function startEdit(item){
+    editing = {
+        id: item.id,
+        focus: 'text',
+        draft: {
+            text: item.text,
+            assigned_to: item.assigned_to || '',
+            due_date: item.due_date || '',
+            priority: !!item.priority
+        }
+    };
+    requestRender();
+}
+
+function cancelEdit(){
+    editing = null;
+    requestRender();
+}
+
+async function saveEdit(sec){
+    if(!editing) return;
+    const { id, draft } = editing;
+    const text = draft.text.trim();
+    if(!text) return; // keep the editor open rather than saving an empty item
+
+    const original = findItemById(id);
+    const patch = {
+        text,
+        assigned_to: draft.assigned_to || null,
+        due_date: draft.due_date || null,
+        priority: draft.priority
+    };
+    // Re-derive the tag only if the wording changed, so a tag picked in
+    // "Manage tags" isn't overwritten when you just change the date.
+    if((isGroceries(sec) || sec.tags_enabled) && original && original.text !== text){
+        patch.aisle_id = aisleIdForItemText(text);
+    }
+
+    editing = null;
+    await updateListItem(id, patch);
+    requestRender();
+}
+
+function buildEditRow(item, index, sec){
+    const row = cloneEl('tpl-list-item-edit');
+    const r = refs(row);
+    const d = editing.draft;
+
+    row.dataset.index = String(index);
+    row.dataset.itemRow = item.id;
+
+    fillPersonOptions(r.person, state.people);
+    r.text.value = d.text;
+    r.person.value = d.assigned_to;
+    r.due.value = d.due_date;
+    r.priority.checked = d.priority;
+
+    r.text.addEventListener('input', () => { d.text = r.text.value; });
+    r.person.addEventListener('change', () => { d.assigned_to = r.person.value; });
+    r.due.addEventListener('change', () => { d.due_date = r.due.value; });
+    r.priority.addEventListener('change', () => { d.priority = r.priority.checked; });
+    row.addEventListener('focusin', e => { editing.focus = e.target.dataset.ref || 'text'; });
+
+    r.text.addEventListener('keydown', e => {
+        if(e.key === 'Enter'){ e.preventDefault(); saveEdit(sec); }
+        if(e.key === 'Escape') cancelEdit();
+    });
+    r.save.addEventListener('click', () => saveEdit(sec));
+    r.cancel.addEventListener('click', cancelEdit);
+
+    // Restore focus after the row is attached (also covers re-renders mid-edit).
+    const focusRef = editing.focus || 'text';
+    setTimeout(() => {
+        const el = r[focusRef];
+        if(!el || !el.isConnected) return;
+        el.focus();
+        if(el.type === 'text') el.setSelectionRange(el.value.length, el.value.length);
+    }, 0);
+
+    return row;
+}
+
 // ---- Row + panel builders ------------------------------------------------
 
 function buildItem(item, index, sec){
+    if(editing && editing.id === item.id) return buildEditRow(item, index, sec);
     const tagged = isGroceries(sec) || sec.tags_enabled;
     const row = cloneEl('tpl-list-item');
     const r = refs(row);
@@ -69,6 +159,7 @@ function buildItem(item, index, sec){
     if(chips.length) r.meta.append(...chips);
     else r.meta.remove();
 
+    r.edit.addEventListener('click', () => startEdit(item));
     r.checkbox.addEventListener('change', () => toggleChecked(sec, item.id, r.checkbox.checked));
     r.del.addEventListener('click', () => deleteItem(sec, item.id));
     return row;
@@ -157,6 +248,7 @@ export function renderListPanel(sec){
     const items = tagged
         ? sortGroceryItems(source)
         : sortItems(source);
+    if(editing && !source.some(i => i.id === editing.id)) editing = null;
     if(items.length){
         r.items.append(...items.map((item, index) => buildItem(item, index, sec)));
     } else {

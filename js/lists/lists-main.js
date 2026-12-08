@@ -1,5 +1,9 @@
 // Entry point. Owns tabs and hash-based routing; delegates each panel's
 // markup and behavior to lists-panel.js / lists-pantry.js / lists-recipes.js.
+//
+// Hash format: #<tab>            e.g. #groceries, #errands
+//              #<tab>/<itemId>   e.g. #3f9c.../a81b... (from the calendar)
+// <tab> is a section slug or a section id (findSectionBySlug accepts both).
 
 import {
     state, sb, loadAll, orderedSections, sectionSlug, findSectionBySlug,
@@ -15,14 +19,40 @@ import { initAppPage } from '../shared/auth.js';
 
 let activeSlug = null;
 
+// ---- Hash routing --------------------------------------------------------
+
+function parseHash(){
+    const [slug, itemId] = decodeURIComponent(location.hash.slice(1)).split('/');
+    return { slug, itemId: itemId || null };
+}
+
 function currentSection(){
-    const fromHash = location.hash.slice(1);
-    if(fromHash){
-        const sec = findSectionBySlug(decodeURIComponent(fromHash));
+    const { slug } = parseHash();
+    if(slug){
+        const sec = findSectionBySlug(slug);
         if(sec) return sec;
     }
     return state.sections.find(isGroceries) || state.sections[0] || null;
 }
+
+// Item to scroll to and highlight, taken from the URL. It's cleared once the
+// row is found, so later realtime re-renders don't keep scrolling the page
+// back to it. If state hasn't loaded yet the row won't exist, so it stays set
+// and the next render tries again.
+let pendingFocusId = parseHash().itemId;
+
+function focusLinkedItem(panelEl){
+    if(!pendingFocusId) return;
+    const row = panelEl.querySelector(`[data-item-row="${CSS.escape(pendingFocusId)}"]`);
+    if(!row) return;
+    pendingFocusId = null;
+    row.closest('details')?.setAttribute('open', '');
+    row.scrollIntoView({ block: 'center' });
+    row.classList.add('linked-flash');
+    setTimeout(() => row.classList.remove('linked-flash'), 2000);
+}
+
+// ---- Rendering -----------------------------------------------------------
 
 function renderTabs(){
     const tabsEl = document.getElementById('lst-tabs');
@@ -59,14 +89,20 @@ function renderPanel(){
 
     panelEl.replaceChildren(frag);
     renderTabs();
+    focusLinkedItem(panelEl);
 }
 
 onStateChange(renderPanel);
-window.addEventListener('hashchange', renderPanel);
+window.addEventListener('hashchange', () => {
+    pendingFocusId = parseHash().itemId;
+    renderPanel();
+});
+
+// ---- Events --------------------------------------------------------------
 
 bindEvents(document, {
     'click #lst-tabs [data-slug]': (e, btn) => {
-        location.hash = btn.dataset.slug;
+        location.hash = btn.dataset.slug;   // drops any /<itemId> part
     },
     'click #lst-add-section': async () => {
         const input = document.getElementById('lst-new-section-name');
