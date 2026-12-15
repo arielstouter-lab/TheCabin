@@ -85,7 +85,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
 const nowLocal = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
 const fmt = iso => new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-const state = { memory: [], memoryLookup: new Map(), ingredients: [], meals: [], symptoms: [], recipes: [], supplements: [], picked: new Set() };
+const state = { memory: [], memoryLookup: new Map(), ingredients: [], meals: [], symptoms: [], recipes: [], supplements: [], skippedDays: [], picked: new Set() };
 
 function saveToLocalCache() {
     try {
@@ -96,6 +96,7 @@ function saveToLocalCache() {
             symptoms: state.symptoms,
             recipes: state.recipes,
             supplements: state.supplements,
+            skippedDays: state.skippedDays,
             timestamp: Date.now()
         }));
     } catch (e) {}
@@ -114,6 +115,7 @@ function loadFromLocalCache() {
         state.symptoms = data.symptoms || [];
         state.recipes = data.recipes || [];
         state.supplements = data.supplements || [];
+        state.skippedDays = data.skippedDays || [];
         return true;
     } catch (e) {
         return false;
@@ -128,13 +130,14 @@ async function loadAll() {
     }
 
     try {
-        const [ing, meals, sym, rec, mem, sup] = await withTimeout(Promise.all([
+        const [ing, meals, sym, rec, mem, sup, skip] = await withTimeout(Promise.all([
             sb.from(TABLES.DIET_INGREDIENTS).select('*').order('name'),
             sb.from(TABLES.DIET_MEALS).select('*, diet_meal_ingredients(ingredient_id)').order('eaten_at', { ascending: false }).limit(200),
             sb.from(TABLES.DIET_SYMPTOMS).select('*').order('occurred_at', { ascending: false }).limit(200),
             sb.from(TABLES.RECIPES).select('*').order('name'),   // read-only; GI tables never write here
             sb.from(TABLES.DIET_ITEM_MEMORY).select('*'),
             sb.from(TABLES.DIET_SUPPLEMENTS).select('*').order('taken_at', { ascending: false }).limit(200),
+            sb.from(TABLES.DIET_SKIPPED_DAYS).select('*').order('day', { ascending: false }).limit(100),
         ]), LOAD_TIMEOUT_MS, 'Loading diet data');
 
         state.memory = mem.data || [];
@@ -144,6 +147,7 @@ async function loadAll() {
         state.symptoms = sym.data || [];
         state.recipes = rec.data || [];
         state.supplements = sup.data || [];
+        state.skippedDays = skip?.data || [];
         renderAll();
         saveToLocalCache();
         await loadEliminations();
@@ -400,12 +404,19 @@ function renderSupplements() {
     $('suppList').innerHTML = state.supplements.map(s => suppHtml(s)).join('') || '<p>No supplements logged yet.</p>';
 }
 
+const dayLabel = t => new Date(t).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+const skipHtml = s => `<div class="diet-row" data-skip-id="${s.id}">
+  <div class="diet-row-top"><span><strong>Day skipped</strong> <span class="chip">Skipped</span> <small>${dayLabel(new Date(`${s.day}T12:00:00`))}</small></span>
+    <button type="button" class="icon-delete" title="Delete skipped day entry" data-del-skip="${s.id}">✕</button></div>
+  ${s.notes ? `<div><small>${esc(s.notes)}</small></div>` : ''}</div>`;
+
 // ---------- timeline: meals + symptoms interleaved, with "meals in prior 6h" per symptom ----------
 function renderTimeline() {
     const WINDOW = 6 * 3600e3;
     const items = [
         ...state.meals.map(m => ({ t: new Date(m.eaten_at), html: mealHtml(m) })),
         ...state.supplements.map(s => ({ t: new Date(s.taken_at), html: suppHtml(s, true) })),
+        ...state.skippedDays.map(s => ({ t: new Date(`${s.day}T12:00:00`), html: skipHtml(s) })),
         ...state.symptoms.map(s => {
             const t = new Date(s.occurred_at);
             let hint = '';
@@ -509,14 +520,15 @@ bindEvents(document, {
     'change #symBristol': () => applyBristolPolarity(),
     'click #mealCancel': () => { resetMealForm(); renderAll(); },
     'click #symCancel': () => { resetSymForm(); renderAll(); },
-    'click [data-del-meal], [data-del-sym], [data-del-supp]': async (e, del) => {
-        const kind = del.dataset.delMeal ? 'meal' : del.dataset.delSym ? 'sym' : 'supp';
-        const id = del.dataset.delMeal || del.dataset.delSym || del.dataset.delSupp;
-        const table = { meal: TABLES.DIET_MEALS, sym: TABLES.DIET_SYMPTOMS, supp: TABLES.DIET_SUPPLEMENTS }[kind];
-        if (!confirm({ meal: 'Delete this meal?', sym: 'Delete this entry?', supp: 'Delete this supplement entry?' }[kind])) return;
+    'click [data-del-meal], [data-del-sym], [data-del-supp], [data-del-skip]': async (e, del) => {
+        const kind = del.dataset.delMeal ? 'meal' : del.dataset.delSym ? 'sym' : del.dataset.delSupp ? 'supp' : 'skip';
+        const id = del.dataset.delMeal || del.dataset.delSym || del.dataset.delSupp || del.dataset.delSkip;
+        const table = { meal: TABLES.DIET_MEALS, sym: TABLES.DIET_SYMPTOMS, supp: TABLES.DIET_SUPPLEMENTS, skip: TABLES.DIET_SKIPPED_DAYS }[kind];
+        if (!confirm({ meal: 'Delete this meal?', sym: 'Delete this entry?', supp: 'Delete this supplement entry?', skip: 'Delete this skipped day record?' }[kind])) return;
         if (kind === 'meal') state.meals = state.meals.filter(m => m.id !== id);
         if (kind === 'sym') state.symptoms = state.symptoms.filter(s => s.id !== id);
         if (kind === 'supp') state.supplements = state.supplements.filter(s => s.id !== id);
+        if (kind === 'skip') state.skippedDays = state.skippedDays.filter(s => s.id !== id);
         if (kind === 'meal' && editMealId === id) resetMealForm();
         if (kind === 'sym' && editSymId === id) resetSymForm();
         if (kind === 'supp' && editSuppId === id) resetSuppForm();
@@ -586,6 +598,37 @@ bindEvents(document, {
     'click [data-clear-meal-filter]': () => { mealFilterId = null; renderAll(); },
 
     // ---- Needs attention card ----
+    'click #attentionList [data-skip-day]': async (e, btn) => {
+        const day = +btn.dataset.skipDay;
+        if (!day) return;
+
+        try {
+            const d = new Date(day), p = n => String(n).padStart(2, '0');
+            const dayStr = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+            const id = crypto.randomUUID();
+            const row = {
+                id,
+                day: dayStr,
+                notes: null,
+                created_at: nowStamp()
+            };
+
+            writeOrQueue(sb, {
+                table: TABLES.DIET_SKIPPED_DAYS,
+                type: 'insert',
+                id,
+                payload: row
+            });
+
+            state.skippedDays.unshift(row);
+            saveToLocalCache();
+            renderAll();
+
+            if (window.setStatus) setStatus('Day marked as skipped.');
+        } catch (err) {
+            console.error('Failed to skip day:', err);
+        }
+    },
     'click #attentionList [data-skip-meal]': async (e, btn) => {
         try {
             const id = crypto.randomUUID();

@@ -392,8 +392,13 @@
 
             <template id="tpl-attn-meal">
                 <div class="diet-row">
-                    <strong data-ref="day"></strong>
-                    <small data-ref="count"></small>
+                    <div class="diet-row-top">
+                        <span>
+                            <strong data-ref="day"></strong>
+                            <small data-ref="count"></small>
+                        </span>
+                        <button type="button" class="button-inline button-ghost" data-ref="skipDay" data-skip-day hidden>Skip day</button>
+                    </div>
                     <div data-ref="slots"></div>
                 </div>
             </template>

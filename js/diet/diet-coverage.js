@@ -32,8 +32,22 @@ export const atHour = (day, h) => { const d = new Date(day); d.setHours(h, 0, 0,
 const nextDay = day => { const d = new Date(day); d.setDate(d.getDate() + 1); return d.getTime(); };
 const t0 = x => +new Date(x);
 
+export const toDayString = t => {
+    const d = new Date(t), p = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+};
+
+const isDaySkipped = (state, dayTimestamp) => {
+    const dStr = toDayString(dayTimestamp);
+    return (state.skippedDays || []).some(s => s.day === dStr);
+};
+
 function firstLogDay(state) {
-    const all = [...state.meals.map(m => t0(m.eaten_at)), ...state.symptoms.map(s => t0(s.occurred_at))];
+    const all = [
+        ...state.meals.map(m => t0(m.eaten_at)),
+        ...state.symptoms.map(s => t0(s.occurred_at)),
+        ...(state.skippedDays || []).map(s => t0(`${s.day}T12:00:00`))
+    ];
     return all.length ? dayStart(Math.min(...all)) : null;
 }
 // The first day of use is usually partial, so checking starts the day after.
@@ -50,6 +64,7 @@ export function mealGapDays(state, now = Date.now(), lookbackDays = LOOKBACK_DAY
     if (from === null) return [];
     const today = dayStart(now), gaps = [];
     for (let d = from; d < today; d = nextDay(d)) {
+        if (isDaySkipped(state, d)) continue;
         const end = nextDay(d);
         const recs = state.meals.filter(m => { const t = t0(m.eaten_at); return t >= d && t < end; });
         if (recs.length >= MIN_MEALS_PER_DAY) continue;
@@ -66,6 +81,7 @@ export function symptomGaps(state, now = Date.now(), lookbackDays = LOOKBACK_DAY
     const entries = state.symptoms.map(s => t0(s.occurred_at));
     const out = [];
     for (let d = from; d <= dayStart(now); d = nextDay(d)) {
+        if (isDaySkipped(state, d)) continue;
         for (const b of BLOCKS) {
             const start = atHour(d, b.from), end = atHour(d, b.to);
             if (end > now) continue;
@@ -115,6 +131,14 @@ export function renderAttention(state){
             const r = refs(row);
             r.day.textContent = dayLabel(g.day);
             r.count.textContent = `${g.count} of ${MIN_MEALS_PER_DAY} meals logged`;
+            if (r.skipDay) {
+                if (g.count === 0) {
+                    r.skipDay.dataset.skipDay = g.day;
+                    r.skipDay.hidden = false;
+                } else {
+                    r.skipDay.hidden = true;
+                }
+            }
             r.slots.append(...g.missingSlots.map(s => {
                 const slotEl = cloneEl('tpl-attn-slot');
                 const sr = refs(slotEl);

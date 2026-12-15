@@ -32,7 +32,8 @@ export const TABLES = Object.freeze({
   DIET_SYMPTOMS: 'diet_symptoms',
   DIET_ITEM_MEMORY: 'diet_item_memory',
   DIET_SUPPLEMENTS: 'diet_supplements',
-  DIET_ELIMINATIONS: 'diet_eliminations'
+  DIET_ELIMINATIONS: 'diet_eliminations',
+  DIET_SKIPPED_DAYS: 'diet_skipped_days'
 });
 
 export const RPC = Object.freeze({
