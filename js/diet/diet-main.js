@@ -11,7 +11,7 @@ import { groceryKey, groceryKeysMatch, setStatus } from '../app.js';
 import { initAppPage } from '../shared/auth.js';
 
 const CACHE_KEY = 'thecabin_diet_cache';
-const LOAD_TIMEOUT_MS = 6000;
+const LOAD_TIMEOUT_MS = 15000;
 
 // ---------- allergen / trigger tagging ----------
 // kind: 'allergen' (top allergens) or 'trigger' (common GI triggers)
@@ -140,22 +140,20 @@ async function loadAll() {
             sb.from(TABLES.DIET_SKIPPED_DAYS).select('*').order('day', { ascending: false }).limit(100),
         ]), LOAD_TIMEOUT_MS, 'Loading diet data');
 
-        state.memory = mem.data || [];
+        state.memory = mem?.data || [];
         rebuildMemoryLookup();
-        state.ingredients = ing.data || [];
-        state.meals = meals.data || [];
-        state.symptoms = sym.data || [];
-        state.recipes = rec.data || [];
-        state.supplements = sup.data || [];
+        state.ingredients = ing?.data || [];
+        state.meals = meals?.data || [];
+        state.symptoms = sym?.data || [];
+        state.recipes = rec?.data || [];
+        state.supplements = sup?.data || [];
         state.skippedDays = skip?.data || [];
         renderAll();
         saveToLocalCache();
-        await loadEliminations();
     } catch (err) {
         console.error('Failed to load diet data:', err);
-        if (!hadCached) {
-            await loadEliminations();
-        }
+    } finally {
+        await loadEliminations();
     }
 }
 
