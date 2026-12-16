@@ -7,7 +7,7 @@ import { writeOrQueue, nowStamp, initSync, withTimeout } from '../shared/sync.js
 
 const DEFAULT_DISLIKE = 5;
 const CACHE_KEY = 'thecabin_chores_cache';
-const LOAD_TIMEOUT_MS = 6000;
+const LOAD_TIMEOUT_MS = 15000;
 
 let state = null;
 const pendingSaves = {};

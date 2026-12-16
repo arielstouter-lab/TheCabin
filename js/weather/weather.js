@@ -5,7 +5,7 @@ import { withTimeout } from '../shared/sync.js';
 
 const WC_STORAGE_KEY = "wc-unit"; // "c" or "f"
 const WX_CACHE_KEY = "thecabin_weather_cache";
-const FETCH_TIMEOUT_MS = 6000;
+const FETCH_TIMEOUT_MS = 15000;
 
 function saveWeatherCache(raw, location) {
     try {

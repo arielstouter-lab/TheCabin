@@ -16,7 +16,7 @@ const REWARDS_TABLE = TABLES.CARD_REWARDS;
 const TAX_TABLE = TABLES.INCOME_TAX;
 const BUDGET_SNAPSHOT_TABLE = TABLES.BUDGET_SNAPSHOTS;
 const CACHE_KEY = 'thecabin_financial_cache';
-const LOAD_TIMEOUT_MS = 6000;
+const LOAD_TIMEOUT_MS = 15000;
 
 const REWARD_OVERRIDES_KEY = 'thecabin_card_reward_overrides';
 

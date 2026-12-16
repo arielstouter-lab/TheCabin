@@ -5,7 +5,7 @@ import { groceryKey, groceryKeysMatch, escapeHtml, setStatus, initDragAndDrop } 
 import { initAppPage } from '../shared/auth.js';
 
 const CACHE_KEY = 'thecabin_cached_lists_manage';
-const LOAD_TIMEOUT_MS = 6000;
+const LOAD_TIMEOUT_MS = 15000;
 
 let groceries = null;
 let groceryItems = [];
@@ -67,13 +67,13 @@ let reorderSaveToken = 0;
                 sb.from(TABLES.GROCERY_ITEM_MEMORY).select('*')
             ]), LOAD_TIMEOUT_MS, 'Loading manage groceries');
 
-            const loadErrors = [sectionResult.error, aisleResult.error, memoryResult.error].filter(Boolean);
+            const loadErrors = [sectionResult?.error, aisleResult?.error, memoryResult?.error].filter(Boolean);
             if(loadErrors.length){
                 console.error('Manage groceries load errors:', loadErrors);
                 throw loadErrors[0];
             }
 
-            const sections = sectionResult.data || [];
+            const sections = sectionResult?.data || [];
             const params = new URLSearchParams(location.search);
             const sectionId = params.get('section');
 

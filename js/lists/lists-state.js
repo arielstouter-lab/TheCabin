@@ -10,7 +10,7 @@ export { TABLES, RPC, sb };
 export const PERMANENT_TABS = ['Groceries', 'Pantry', 'Recipes'];
 
 const CACHE_KEY = 'thecabin_cached_lists';
-const LOAD_TIMEOUT_MS = 10000;
+const LOAD_TIMEOUT_MS = 15000;
 const REALTIME_TABLES = [
     TABLES.LIST_ITEMS,
     TABLES.LIST_SECTIONS,
@@ -300,12 +300,12 @@ export async function loadAll(options = {}){
         ]), LOAD_TIMEOUT_MS, 'Loading lists');
 
         const loadErrors = [
-            peopleResult.error,
-            sectionResult.error,
-            itemResult.error,
-            recipeResult.error,
-            aisleResult.error,
-            memoryResult.error
+            peopleResult?.error,
+            sectionResult?.error,
+            itemResult?.error,
+            recipeResult?.error,
+            aisleResult?.error,
+            memoryResult?.error
         ].filter(Boolean);
 
         if(loadErrors.length){
@@ -317,14 +317,14 @@ export async function loadAll(options = {}){
         lastAppliedSeq = mySeq;
         refreshQueue(); // pick up edits queued by other tabs while we were fetching
 
-        state.people = peopleResult.data || [];
-        state.sections = mergeSectionsWithPendingWrites(sectionResult.data || []);
-        state.recipes = mergeRecipesWithPendingWrites(recipeResult.data || []);
-        state.groceryAisles = aisleResult.data || [];
-        state.groceryItemMemory = memoryResult.data || [];
+        state.people = peopleResult?.data || [];
+        state.sections = mergeSectionsWithPendingWrites(sectionResult?.data || []);
+        state.recipes = mergeRecipesWithPendingWrites(recipeResult?.data || []);
+        state.groceryAisles = aisleResult?.data || [];
+        state.groceryItemMemory = memoryResult?.data || [];
         rebuildMemoryLookup();
 
-        state.itemsBySection = mergeItemsWithPendingWrites(itemResult.data || []);
+        state.itemsBySection = mergeItemsWithPendingWrites(itemResult?.data || []);
         stateTrusted = true;
         ensurePermanentSections();
         saveToLocalCache();
